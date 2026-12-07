@@ -17,5 +17,20 @@ pipeline {
                 sh 'go build main.go'
             }
         }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([sshUserPrivateKey(
+                    credentialsId: 'target-ssh',
+                    keyFileVariable: 'SSH_KEY',
+                    usernameVariable: 'SSH_USER'
+                )]) {
+                    sh '''
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+                            main "$SSH_USER@target:/tmp/main"
+                    '''
+                }
+            }
+        }
     }
 }
