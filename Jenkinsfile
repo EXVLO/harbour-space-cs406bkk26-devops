@@ -26,11 +26,14 @@ pipeline {
                     usernameVariable: 'SSH_USER'
                 )]) {
                     sh '''
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+                            "$SSH_USER@target" 'rm -f /tmp/main'
+
                         scp -i "$SSH_KEY" -o StrictHostKeyChecking=no \
                             main "$SSH_USER@target:/tmp/main"
 
                         ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            "$SSH_USER@target" 'nohup /tmp/main >/tmp/main.log 2>&1 &'
+                            "$SSH_USER@target" 'nohup /tmp/main >/tmp/main.log 2>&1 </dev/null &'
 
                         for i in $(seq 1 10); do
                             if curl -fsS http://target:4444/ | grep -q '"Name":"Hello"'; then
