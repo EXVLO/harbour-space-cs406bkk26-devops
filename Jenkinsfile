@@ -54,8 +54,10 @@ pipeline {
                         set -e
                         IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
         
-                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" k8s.yaml | kubectl apply -f -
-                        kubectl rollout status deployment/myapp --timeout=120s
+                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" k8s/pod.yaml > pod.rendered.yaml
+                        kubectl delete pod myapp --ignore-not-found --wait=true
+                        kubectl apply -f pod.rendered.yaml
+                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
                     '''
                 }
             }
