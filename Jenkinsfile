@@ -18,6 +18,26 @@ pipeline {
             }
         }
 
+        stage('Build and push image') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub',
+                    usernameVariable: 'HUB_USER',
+                    passwordVariable: 'HUB_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+                        IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
+
+                        docker build -t "$IMAGE" .
+                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+                        docker push "$IMAGE"
+                        docker logout
+                    '''
+                }
+            }
+        }
+
         stage('Deploy') {
             steps {
                 withCredentials([sshUserPrivateKey(
