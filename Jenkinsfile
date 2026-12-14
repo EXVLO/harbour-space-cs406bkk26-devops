@@ -30,7 +30,8 @@ pipeline {
                         IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
 
                         docker build -t "$IMAGE" .
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+                        printf '%s' "$HUB_TOKEN" | docker login \
+                            --username "$HUB_USER" --password-stdin
                         docker push "$IMAGE"
                         docker logout
                     '''
@@ -38,34 +39,18 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([sshUserPrivateKey(
-                    credentialsId: 'target-ssh',
-                    keyFileVariable: 'SSH_KEY',
-                    usernameVariable: 'SSH_USER'
-                )]) {
+                withKubeConfig([credentialsId: 'k8s-token']) {
                     sh '''
                         set -e
                         IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
 
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            "$SSH_USER@docker" "docker pull $IMAGE"
+                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" k8s.yaml \
+                            | kubectl apply -f -
 
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            "$SSH_USER@docker" \
-                            "docker rm -f myapp >/dev/null 2>&1 || true; docker run -d --name myapp --restart unless-stopped -p 4444:4444 $IMAGE"
-
-                        for i in $(seq 1 10); do
-                            if curl -fsS http://docker:4444/ | grep -q '"Name":"Hello"'; then
-                                echo "Health check passed"
-                                exit 0
-                            fi
-                            sleep 2
-                        done
-
-                        echo "Health check failed: app did not return expected JSON"
-                        exit 1
+                        kubectl rollout status deployment/myapp --timeout=120s
+                        kubectl get pods
                     '''
                 }
             }
