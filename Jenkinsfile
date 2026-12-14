@@ -41,16 +41,21 @@ pipeline {
 
         stage('Deploy to Kubernetes') {
             steps {
-                withKubeConfig([credentialsId: 'k8s-token']) {
+                withKubeConfig(
+                    caCertificate: '',
+                    clusterName: '',
+                    contextName: '',
+                    credentialsId: 'withKubeConfig',
+                    namespace: '',
+                    restrictKubeConfigAccess: false,
+                    serverUrl: 'https://172.16.0.3:6443'
+                ) {
                     sh '''
                         set -e
                         IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
-
-                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" k8s.yaml \
-                            | kubectl apply -f -
-
+        
+                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" k8s.yaml | kubectl apply -f -
                         kubectl rollout status deployment/myapp --timeout=120s
-                        kubectl get pods
                     '''
                 }
             }
