@@ -46,17 +46,18 @@ pipeline {
                     usernameVariable: 'SSH_USER'
                 )]) {
                     sh '''
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            "$SSH_USER@target" 'rm -f /tmp/main'
-
-                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            main "$SSH_USER@target:/tmp/main"
+                        set -e
+                        IMAGE="docker.io/exvlo/cs406-app:${BUILD_NUMBER}"
 
                         ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-                            "$SSH_USER@target" 'nohup /tmp/main >/tmp/main.log 2>&1 </dev/null &'
+                            "$SSH_USER@docker" "docker pull $IMAGE"
+
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
+                            "$SSH_USER@docker" \
+                            "docker rm -f myapp >/dev/null 2>&1 || true; docker run -d --name myapp --restart unless-stopped -p 4444:4444 $IMAGE"
 
                         for i in $(seq 1 10); do
-                            if curl -fsS http://target:4444/ | grep -q '"Name":"Hello"'; then
+                            if curl -fsS http://docker:4444/ | grep -q '"Name":"Hello"'; then
                                 echo "Health check passed"
                                 exit 0
                             fi
